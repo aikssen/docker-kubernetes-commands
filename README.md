@@ -214,6 +214,7 @@ docker service ps psql
 docker container logs psql-xx-node-container-id
 docker service create --name drupal --network mydrupal -p 80:80 drupal
 # copy dns from service name > psql
+docker service logs worke    (name)
 ```
 
 watch how the services start...
@@ -221,6 +222,168 @@ watch how the services start...
 watch docker service ls
 ```
 the swarm cluster already have a load balancer to redirect trafic to the services
+
+
+
+
+# Swarm stacks
+
+Use docker-compose files to deploy services
+```
+docker stack deploy
+```
+
+```
+version: "3"
+services:
+    redis:
+        image: redis-alpine
+        ports:
+            - 6379
+        networks:
+            - frontend
+        deploy:
+            replicas: 2
+            update_config:
+                parallelism: 2
+                delay: 10s
+            restart_policy:
+                condition: on-failure
+    db:
+        image: postgres:9.4
+        volumes:
+            - db-data:/var/lib/postgresql/data
+        networks:
+            - backend
+        deploy:
+            placement:
+                constrains: [node.role == manager]
+    vote:
+        image: dockersamples/examplevotingapp_vote:before
+        ports:
+            - 5000:80
+        network:
+            - frontend
+        depends_on:
+            - redis
+        deploy:
+            replicas: 2
+            update_config:
+                parallelism: 2
+            restart_policy:
+                condition: on-failure
+    result:
+        image: dockersamples/examplevotingapp_result:before
+        ports:
+            - 5001:80
+        networks:
+            - backend
+        depends_on:
+            - db
+        deploy:
+            replicas: 1
+            update_config:
+                parallelism: 2
+                delay: 10s
+            restart_policy:
+                condition: on-failure
+    worker:
+        image: dockersamples/examplevotingapp_worker
+        network:
+            - backend
+            - frontend
+        deploy:
+            mode: replicated
+            replicas: 1
+            labels: [APP=VOTING]
+            restart_policy:
+                condition: on-failure
+                delay: 10s
+                max_attempts: 3
+                window: 120s
+            placement:
+                constrains: [node.role == manager]
+```
+
+run the services
+```
+docker stack deploy -c example-voting-app-stack.yml voteapp
+```
+
+show services info
+```
+docker stack --help
+docker stack ps voteapp
+docker container ls
+docker stack services voteapp
+docker stack ps voteapp
+docker network ls
+```
+additionally an additional service is created - visualizer. Is a web service running in the port :8080 that shows the server memory and resources.
+
+update the replicas and run again the deployment 
+```
+docker stack deploy -c example-voting-app-stack.yml voteapp
+```
+
+
+
+### Secrets for stacks
+
+
+Secrets for services
+```
+# file created psql_user.txt
+docker secret create psql_user psql_user.txt
+echo "mydbpass" | docker secret create psql_pass -   # - means stdout of echo
+docker secret ls
+
+docker service create --name psql --secret psql_user --secret psql_pass -e POSTGRES_PASSWORD_FILE=/run/secrets/psql_pass -e POSTGRES_USER_FILE=/run/secrets/psql_user postgres
+```
+
+secrets for stacks
+
+create a service first, and some files for the secrets
+```
+docker service create --name search --replicas 3 -p 9200:9200 elasticsearch:2
+```
+
+then manage the secrets
+```
+version: "3"
+services:
+    psql:
+        image: postgres:9.4
+        secrets:
+            - psql_user
+            - psql_pass
+        environment:
+            - POSTGRES_PASSWORD_FILE=/run/secrets/psql_pass
+            - POSTGRES_USER_FILE=/run/secrets/psql_user postgres
+secrets:
+    psql_user:
+        file: ./psql_user.txt
+    psql_pass:
+        file: ./psql_pass.txt
+```
+
+
+
+```
+docker stack deploy -c docker-compose.yml mydb
+docker stack rm mydb
+```
+
+
+
+
+
+
+
+
+
+
+
 
 
 
