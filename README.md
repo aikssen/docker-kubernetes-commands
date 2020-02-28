@@ -2,26 +2,33 @@ docker-machine version
 
 
 ## start container
+```
 docker run -p 80:80 nginx
 docker run -p 3000:80 nginx     <out:in>
 docker run -d --name webhost -p 80:80 nginx
+```
 
 ## view logs
+```
 docker logs webhost
-
+```
 
 ## view process
+```
 docker top webhost
 docker stats webhost
-
+```
 
 ## Shell
 new container
+```
 docker run -it --name webhost nginx sh
+```
 
 existing container
+```
 docker exec -it webhost sh
-
+```
 
 ## Networking
 docker port webhost
@@ -111,16 +118,109 @@ docker run -d --name nginx -p 80:80 -v $(pwd):/usr/share/nginx/html nginx
 
 
 
+# DOCKER-COMPOSE
+
+```
+version: "3.1"
+    service: # containers, same as docker run
+        servicename: # friendly name. DNS name inside the network
+            image: # for build
+            command: # replace the default CMD of the image
+            environment: # -e of docker run
+            volumes: -v o docker run
+        servicename2:
+    volumes: # same as docker volume create
+    networks: # same as docker network create
+```
 
 
 
 
+# SWARM
+
+```
+docker info
+docker swarm init
+```
+
+locale error:
+```
+sudo locale-gen "en_US.UTF-8"
+```
+
+
+docker service replace docker run
+```
+docker service --help
+```
+
+create a service
+```
+docker service create alpine ping 8.8.8.8
+```
+
+see service running
+```
+docker service ls
+```
+
+see containers
+```
+docker service ps vibrant_booth
+docker ps -a
+```
+
+
+increase replicas
+```
+docker service update l1z2hc88qjt1 --replicas 3
+```
+
+
+a container can be killed and swarm will create a new one.
 
 
 
+## 3-node swarm cluster
 
 
+Create nodes, requires virtualbox
+```
+docker-machine create node1
+docker-machine ssh node1
+```
 
+Inside a node
+
+```
+docker swarm init --advertise-addr <public ip of the node>
+```
+
+in the other nodes paste the command generated on node1
+```
+docker service create --replicas 3 alpine ping 8.8.8.8
+docker node ps
+```
+the replicas will spread across the nodes
+
+
+### Create a service inside the cluster
+```
+docker network create --driver overlay mydrupal
+docker network ls
+docker service create --name psql --network mydrupal -e POSTGRES_PASSWORD=pass postgres
+docker service ls
+docker service ps psql
+docker container logs psql-xx-node-container-id
+docker service create --name drupal --network mydrupal -p 80:80 drupal
+# copy dns from service name > psql
+```
+
+watch how the services start...
+```
+watch docker service ls
+```
+the swarm cluster already have a load balancer to redirect trafic to the services
 
 
 
