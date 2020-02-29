@@ -377,7 +377,70 @@ docker stack rm mydb
 
 
 
+## Update services
+- Image updated to a new version
+```
+docker service update --image myapp:1.2.1 <servicename>
+```
+- Add an env var and remove a port
+```
+service update --env-add NODE_ENV=prod --publish-rm 8080
+```
+- Change number of replicas of two services
+```
+docker service scale web=6 api=6
+```
+- change port
+```
+docker service update --publis-rm 8088 --publis-add 8080:80
+```
 
+
+
+## Update services using docker-compose - Swarm
+```
+docker stack deploy -c file.yml <stackname>
+```
+
+
+## Docker healthcheck
+```
+docker run \
+--name web -d
+--health-cmd="curl -f localhost:9200/_cluster/health || fasle" \
+--health-interval=5s \
+--health-retries=3 \
+--health-timeout=2s \
+--health-start-period=15s \
+elasticsearch:2
+```
+
+dockerfile
+```
+FROM nginx
+
+HEALTHCHECK --interval=30s --timeout=3s CMD curl -f http://localhost/ || exit 1
+```
+
+```
+FROM postgres
+
+HEALTHCEHCK --interval=5s --timeout=3s CMD pg_ready -U postgres || exit 1
+```
+
+composer
+```
+version: "3"
+services:
+    web:
+        image: nginx
+        healthcheck:
+            test: ["CMD", "curl", "-f", "http://localhost"]
+            interval: 1m30s
+            timeout: 10s
+            retries: 10s
+            start_period: 1m
+```
 
 
 
